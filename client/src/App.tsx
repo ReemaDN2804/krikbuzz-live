@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { api } from './api'
+import { api, getWebSocketUrl } from './api'
 import type {
   BallRecord,
   Bucket,
@@ -157,10 +157,9 @@ export default function App() {
 
     const connect = () => {
       if (closed) return
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
       const since = lastSeqRef.current
       setSocketState(attempt === 0 ? 'connecting' : 'reconnecting')
-      socket = new WebSocket(`${protocol}//${window.location.host}/ws?matchId=${matchId}&since=${since}`)
+      socket = new WebSocket(getWebSocketUrl(matchId, since))
 
       socket.onopen = () => {
         attempt = 0

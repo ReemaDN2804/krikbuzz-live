@@ -229,10 +229,10 @@ async def simulate_match(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Match not found")
 
     if payload.action == "stop":
-        simulator.pause()
+        await simulator.pause()
         return {"status": "paused", "match_id": match_id}
     if payload.action == "start":
-        simulator.resume()
+        await simulator.resume()
         return {"status": "running", "match_id": match_id}
     if payload.action == "reset":
         reset = await store.reset_match(match_id)

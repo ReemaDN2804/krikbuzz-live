@@ -5,6 +5,8 @@ import logging
 import random
 from datetime import UTC, datetime
 
+from redis.asyncio import Redis
+
 from app.core.config import Settings
 from app.db.store import DataStore
 from app.models.schemas import BallRecord, MatchSummary
@@ -13,6 +15,7 @@ from app.services.cricket import compute_match_phase, compute_run_rate, format_o
 from app.ws.hub import WebSocketHub
 
 logger = logging.getLogger(__name__)
+SIMULATOR_CONTROL_KEY = "krikbuzz:simulator:enabled"
 
 TEAM_A_BATTERS = [
     "Rohit Sharma",
@@ -61,11 +64,13 @@ class MatchSimulator:
         hub: WebSocketHub,
         ai: AIService,
         settings: Settings,
+        redis: Redis | None = None,
     ) -> None:
         self._store = store
         self._hub = hub
         self._ai = ai
         self._settings = settings
+        self._redis = redis
         self._lock = asyncio.Lock()
         self._task: asyncio.Task[None] | None = None
         self._running = False
@@ -76,7 +81,7 @@ class MatchSimulator:
     def is_running(self) -> bool:
         return self._running
 
-    async def start(self) -> None:
+    async def ensure_demo_match(self) -> None:
         await self._store.ensure_match(
             match_id=self._settings.demo_match_id,
             title="India vs Australia · T20 Live Demo",
@@ -87,6 +92,9 @@ class MatchSimulator:
             max_overs=self._settings.demo_max_overs,
             status="live",
         )
+
+    async def start(self) -> None:
+        await self.ensure_demo_match()
         if self._settings.simulator_enabled and self._task is None:
             self._running = True
             self._task = asyncio.create_task(self._loop())
@@ -102,12 +110,20 @@ class MatchSimulator:
             t.cancel()
         self._bg_tasks.clear()
 
-    def pause(self) -> None:
+    async def pause(self) -> None:
         self._running = False
+        if self._settings.simulator_mode == "daemon":
+            if self._redis is None:
+                raise RuntimeError("Redis is required to control the daemon simulator")
+            await self._redis.set(SIMULATOR_CONTROL_KEY, "false")
 
-    def resume(self) -> None:
+    async def resume(self) -> None:
+        if self._settings.simulator_mode == "daemon":
+            if self._redis is None:
+                raise RuntimeError("Redis is required to control the daemon simulator")
+            await self._redis.set(SIMULATOR_CONTROL_KEY, "true")
         self._running = True
-        if self._task is None:
+        if self._settings.simulator_mode == "embedded" and self._task is None:
             self._task = asyncio.create_task(self._loop())
 
     async def _loop(self) -> None:
@@ -115,9 +131,16 @@ class MatchSimulator:
         try:
             while True:
                 await asyncio.sleep(self._settings.simulator_interval_seconds)
-                if not self._running:
-                    continue
                 try:
+                    if self._settings.simulator_mode == "daemon" and self._redis is not None:
+                        enabled = await self._redis.get(SIMULATOR_CONTROL_KEY)
+                        self._running = (
+                            self._settings.simulator_enabled
+                            if enabled is None
+                            else enabled == "true"
+                        )
+                    if not self._running:
+                        continue
                     match = await self._store.get_match(self._settings.demo_match_id)
                     if match is None:
                         continue

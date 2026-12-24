@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +27,7 @@ class Settings(BaseSettings):
     admin_name: str = "Match Referee"
 
     simulator_enabled: bool = True
+    simulator_mode: Literal["embedded", "daemon"] = "embedded"
     simulator_interval_seconds: float = 2.5
     demo_match_id: str = "demo"
     demo_max_overs: int = 5

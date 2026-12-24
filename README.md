@@ -89,18 +89,25 @@ npm run dev
 | `JWT_SECRET` | `development-only-...` | **Must** be replaced with a strong random secret in production |
 | `CORS_ORIGINS` | `["http://localhost:5173"]` | Set to your deployed frontend origin(s) |
 | `SIMULATOR_ENABLED` | `true` | Auto-runs the `demo` match loop |
+| `SIMULATOR_MODE` | `embedded` | Use `daemon` when a separate worker owns the simulator |
 | `SIMULATOR_INTERVAL_SECONDS` | `2.5` | Delay between simulated balls |
 | `DEMO_MAX_OVERS` | `5` | Overs per innings for the `demo` match |
 | `LLM_PROVIDER` | `auto` | `auto`, `gemini`, `groq`, `openrouter`, or `none` |
 | `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` | unset | Optional; enables live LLM commentary, moderation, and Q&A |
 
-For the frontend, set `VITE_API_BASE_URL` in `client/.env.local` if the API is not at `http://localhost:8000`.
+For the frontend, set `VITE_API_BASE_URL` in `client/.env.local` if the API is not at `http://localhost:8000`. The value is the backend's public origin (for example, `https://your-api.example.com`), not a secret.
+
+### Deploying the multi-service project to Vercel
+
+The root `vercel.json` defines the `client` Vite service and `server` FastAPI service. `/api/*` and `/ws` route to the API; other paths route to the client. No service binding is needed because the browser calls the API through those public same-origin routes.
+
+The simulator runs as a separate Vercel daemon so it has one explicit owner instead of starting in each serverless API instance. Configure Vercel environment variables for `DATABASE_URL`, `REDIS_URL`, `USE_IN_MEMORY_DB=false`, a strong `JWT_SECRET` and `ADMIN_PASSWORD`, `SIMULATOR_MODE=daemon`, `SIMULATOR_ENABLED=true`, and `REDIS_PUBSUB_ENABLED=true`. Use a PostgreSQL connection URL suitable for serverless clients and apply `server/app/db/schema.sql` to the database before deploying. The daemon is configured for one instance in the Mumbai (`bom1`) region; keep it at one instance to avoid competing simulator leaders. Vercel Daemons are currently in beta and run in Production, so check plan quotas and costs before deploying.
 
 ---
 
 ## Production / Standalone Deployment
 
-1. **Backend:** Build and run `server/Dockerfile` with managed Postgres + Redis, a real `JWT_SECRET`, and explicit `CORS_ORIGINS`. If you run multiple API replicas, set `SIMULATOR_ENABLED=true` on **only one** replica (or run a dedicated simulator worker) while keeping `REDIS_PUBSUB_ENABLED=true` on all replicas.
+1. **Backend:** Build and run `server/Dockerfile` with managed Postgres + Redis, a real `JWT_SECRET`, and explicit `CORS_ORIGINS`. If you run multiple API replicas, set `SIMULATOR_MODE=daemon` and run exactly one simulator worker, while keeping `REDIS_PUBSUB_ENABLED=true` on all replicas.
 2. **Frontend:** Run `npm run build` in `client/` and serve `client/dist/` from any static host (Vercel, Netlify, Nginx, etc.), routing `/api/*` and `/ws` to the backend.
 
 ---

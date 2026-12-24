@@ -58,7 +58,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             ai = AIService(app_settings)
             rate_limiter = SlidingWindowRateLimiter(redis=redis)
-            simulator = MatchSimulator(store=store, hub=hub, ai=ai, settings=app_settings)
+            simulator = MatchSimulator(
+                store=store,
+                hub=hub,
+                ai=ai,
+                settings=app_settings,
+                redis=redis,
+            )
 
             app.state.store = store
             app.state.ai = ai
@@ -67,7 +73,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             await _seed_admin(store, app_settings)
             await hub.start()
-            await simulator.start()
+            if app_settings.simulator_mode == "embedded":
+                await simulator.start()
+            else:
+                if app_settings.use_in_memory_db or redis is None:
+                    raise RuntimeError("Daemon simulator mode requires PostgreSQL and Redis")
+                await simulator.ensure_demo_match()
             yield
         finally:
             sim: MatchSimulator | None = getattr(app.state, "simulator", None)

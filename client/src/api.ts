@@ -8,6 +8,18 @@ import type {
   UserPublic,
 } from './types'
 
+export function getApiBaseUrl(): string {
+  return (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+}
+
+export function getWebSocketUrl(matchId: string, since: number): string {
+  const url = new URL(getApiBaseUrl() || window.location.origin)
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  url.pathname = '/ws'
+  url.search = new URLSearchParams({ matchId, since: String(since) }).toString()
+  return url.toString()
+}
+
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const headers = new Headers(options.headers)
   if (!headers.has('Content-Type') && options.body) {
@@ -17,7 +29,7 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
     headers.set('Authorization', `Bearer ${token}`)
   }
 
-  const response = await fetch(path, { ...options, headers })
+  const response = await fetch(`${getApiBaseUrl()}${path}`, { ...options, headers })
   if (!response.ok) {
     let detail = `Request failed (${response.status})`
     try {
