@@ -1,0 +1,16 @@
+{
+  "name": "Krikbuzz Live",
+  "short_name": "Krikbuzz",
+  "description": "Real-time cricket match centre with live commentary, predictions, fan chat, and AI match Q&A.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101c22",
+  "theme_color": "#101c22",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

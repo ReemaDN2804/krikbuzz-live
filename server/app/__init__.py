@@ -1,0 +1,1 @@
+"""Krikbuzz Live API application."""
