@@ -72,8 +72,8 @@ npm run dev
 
 ## Default Accounts
 
-- **Admin (seeded on startup):** `admin@krikbuzz.live` / `admin12345`  
-  Used for `POST /api/matches/:id/simulate` and the scoreboard's admin controls (`+1 Ball`, `Resume`, `Pause`, `Reset`). Change `ADMIN_EMAIL` and `ADMIN_PASSWORD` in production.
+- **Local admin (seeded on startup):** `admin@krikbuzz.live` / `admin12345`
+  This default is for local development only. Before deploying, set a unique `ADMIN_PASSWORD` as a private environment variable. Never put production passwords in this README, source code, or a public chat. Share access with trusted admins privately.
 - **Fan:** Register any account via `POST /api/auth/signup` or the **Sign in → Create an account** modal in the UI.
 
 ---
@@ -87,6 +87,7 @@ npm run dev
 | `REDIS_URL` | `redis://localhost:6379/0` | Redis connection string |
 | `REDIS_PUBSUB_ENABLED` | `true` | Fan out WebSocket events across multiple API instances |
 | `JWT_SECRET` | `development-only-...` | **Must** be replaced with a strong random secret in production |
+| `ADMIN_PASSWORD` | `admin12345` | Local development default only; set a unique secret in production and share it only with trusted admins |
 | `CORS_ORIGINS` | `["http://localhost:5173"]` | Set to your deployed frontend origin(s) |
 | `SIMULATOR_ENABLED` | `true` | Auto-runs the `demo` match loop |
 | `SIMULATOR_MODE` | `embedded` | Use `daemon` when a separate worker owns the simulator |
@@ -101,7 +102,7 @@ For the frontend, set `VITE_API_BASE_URL` in `client/.env.local` if the API is n
 
 The root `vercel.json` defines the `client` Vite service and `server` FastAPI service. `/api/*` and `/ws` route to the API; other paths route to the client. No service binding is needed because the browser calls the API through those public same-origin routes.
 
-The simulator runs as a separate Vercel daemon so it has one explicit owner instead of starting in each serverless API instance. Configure Vercel environment variables for `DATABASE_URL`, `REDIS_URL`, `USE_IN_MEMORY_DB=false`, a strong `JWT_SECRET` and `ADMIN_PASSWORD`, `SIMULATOR_MODE=daemon`, `SIMULATOR_ENABLED=true`, and `REDIS_PUBSUB_ENABLED=true`. Use a PostgreSQL connection URL suitable for serverless clients and apply `server/app/db/schema.sql` to the database before deploying. The daemon is configured for one instance in the Mumbai (`bom1`) region; keep it at one instance to avoid competing simulator leaders. Vercel Daemons are currently in beta and run in Production, so check plan quotas and costs before deploying.
+The simulator runs as a separate Vercel daemon so it has one explicit owner instead of starting in each serverless API instance. Configure Vercel environment variables for `DATABASE_URL`, `REDIS_URL`, `USE_IN_MEMORY_DB=false`, a strong `JWT_SECRET` and unique `ADMIN_PASSWORD`, `SIMULATOR_MODE=daemon`, `SIMULATOR_ENABLED=true`, and `REDIS_PUBSUB_ENABLED=true`. Set `ADMIN_PASSWORD` under the Vercel project's **Settings → Environment Variables** as a secret; do not commit it to this repository. Share the password with trusted admins through a private channel only. Use a PostgreSQL connection URL suitable for serverless clients and apply `server/app/db/schema.sql` to the database before deploying. The daemon is configured for one instance in the Mumbai (`bom1`) region; keep it at one instance to avoid competing simulator leaders. Vercel Daemons are currently in beta and run in Production, so check plan quotas and costs before deploying.
 
 ---
 
